@@ -1,7 +1,6 @@
 import { useHeroState } from "~/composables/useHeroState"
 
 export const use3DTunnel = (sceneRef: Ref<HTMLElement | null>) => {
-  let rafId: number
   const heroFinished = useHeroState()
 
   let lastScrollY = 0
@@ -18,7 +17,6 @@ export const use3DTunnel = (sceneRef: Ref<HTMLElement | null>) => {
     const rotationX = progress * 5
     const rotationY = Math.sin(progress * 2) * 2
 
-    // Scroll delta → rotateZ: down = counter-clockwise (negative), up = clockwise (positive)
     const delta = scrollY - lastScrollY
     lastScrollY = scrollY
     rotationZ += -delta * ROTATION_SENSITIVITY
@@ -48,16 +46,22 @@ export const use3DTunnel = (sceneRef: Ref<HTMLElement | null>) => {
     } else if (progress < 1 && heroFinished.value) {
       heroFinished.value = false
     }
+  }
 
+  let rafId: number
+  const onScroll = () => {
+    cancelAnimationFrame(rafId)
     rafId = requestAnimationFrame(handleScroll)
   }
 
   onMounted(() => {
     lastScrollY = window.scrollY
-    rafId = requestAnimationFrame(handleScroll)
+    handleScroll()
+    window.addEventListener("scroll", onScroll, { passive: true })
   })
 
   onUnmounted(() => {
     cancelAnimationFrame(rafId)
+    window.removeEventListener("scroll", onScroll)
   })
 }

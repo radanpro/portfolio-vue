@@ -10,6 +10,9 @@ let renderer: THREE.WebGLRenderer,
   camera: THREE.PerspectiveCamera
 let particles: THREE.Points
 let animationId: number
+let isAnimating = false
+let observer: IntersectionObserver | null = null
+const visible = ref(false)
 
 const mouse = new THREE.Vector2(-999, -999)
 
@@ -52,7 +55,7 @@ onMounted(() => {
   loader.load("/logo.svg", (data) => {
     const positions: number[] = []
     const colors: number[] = []
-    const types: number[] = [] // 0 outline / 1 fill
+    const types: number[] = []
 
     data.paths.forEach((path) => {
       const color = path.color
@@ -61,14 +64,12 @@ onMounted(() => {
       shapes.forEach((shape) => {
         const framePoints = shape.getPoints(200)
 
-        // outline ثابت
         framePoints.forEach((p) => {
           positions.push(p.x, -p.y, 0)
           colors.push(color.r, color.g, color.b)
           types.push(0)
         })
 
-        // fill متحرك
         const geometryShape = new THREE.ShapeGeometry(shape)
         geometryShape.computeBoundingBox()
         const bbox = geometryShape.boundingBox!
@@ -95,7 +96,6 @@ onMounted(() => {
     geometry.setAttribute("color", new THREE.Float32BufferAttribute(colors, 3))
     geometry.setAttribute("aType", new THREE.Float32BufferAttribute(types, 1))
 
-    // center
     geometry.computeBoundingBox()
     const center = new THREE.Vector3()
     geometry.boundingBox!.getCenter(center)
@@ -120,7 +120,7 @@ onMounted(() => {
         `gl_FragColor = vec4( outgoingLight, diffuseColor.a );`,
         `
     float dist = length(gl_PointCoord - vec2(0.5));
-    if(dist > 0.5) discard;       // يجعل النقاط دائرية
+    if(dist > 0.5) discard;
     gl_FragColor = vec4( outgoingLight, diffuseColor.a );
     `,
       )
@@ -129,14 +129,32 @@ onMounted(() => {
     particles = new THREE.Points(geometry, material)
     scene.add(particles)
 
-    animate()
+    startAnimation()
   })
+
+  observer = new IntersectionObserver(
+    ([entry]) => {
+      visible.value = entry.isIntersecting
+      if (visible.value && particles) {
+        startAnimation()
+      }
+    },
+    { threshold: 0 },
+  )
+
+  visible.value = true
+  observer.observe(container.value)
 
   window.addEventListener("mousemove", onMouseMove)
   window.addEventListener("resize", onResize)
 })
 
 const animate = () => {
+  if (!visible.value) {
+    isAnimating = false
+    return
+  }
+
   if (particles) {
     const posAttr = particles.geometry.attributes.position
     const origAttr = particles.geometry.attributes.originalPos
@@ -144,7 +162,6 @@ const animate = () => {
 
     const time = performance.now() * 0.001
 
-    // raycaster لتحويل الماوس
     const raycaster = new THREE.Raycaster()
     raycaster.setFromCamera(mouse, camera)
 
@@ -172,7 +189,6 @@ const animate = () => {
       if (dist < 50) {
         const force = (50 - dist) / 50
 
-        // 🔹 outline أهدأ (اختياري)
         const strength = type === 0 ? 25 : 15
 
         tx += (dx / dist) * force * strength
@@ -189,7 +205,14 @@ const animate = () => {
   }
 
   renderer.render(scene, camera)
+  isAnimating = true
   animationId = requestAnimationFrame(animate)
+}
+
+const startAnimation = () => {
+  if (!isAnimating) {
+    animate()
+  }
 }
 
 const onMouseMove = (e: MouseEvent) => {
@@ -212,6 +235,7 @@ onUnmounted(() => {
   renderer?.dispose()
   window.removeEventListener("mousemove", onMouseMove)
   window.removeEventListener("resize", onResize)
+  observer?.disconnect()
 })
 </script>
 

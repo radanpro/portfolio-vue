@@ -3,11 +3,13 @@ import * as THREE from "three";
 import { onMounted, ref, onUnmounted } from "vue";
 
 const container = ref<HTMLElement | null>(null);
+const visible = ref(false);
 let renderer: THREE.WebGLRenderer,
   scene: THREE.Scene,
   camera: THREE.PerspectiveCamera;
 let particles: THREE.Points;
 let animationId: number;
+let isAnimating = false;
 
 const mouse = new THREE.Vector2(-999, -999);
 
@@ -118,6 +120,11 @@ onMounted(() => {
   let time = 0;
 
   const animate = () => {
+    if (!visible.value) {
+      isAnimating = false;
+      return;
+    }
+
     time += 0.005;
     const posAttr = particles.geometry.attributes.position;
     raycaster.setFromCamera(mouse, camera);
@@ -128,17 +135,14 @@ onMounted(() => {
         iy = i * 3 + 1,
         iz = i * 3 + 2;
 
-      // 1. حساب الموضع الدوراني "المستهدف" (الذي يجب أن تكون فيه النقطة)
       const currentAngle = initialAngles[i] + time * 0.2;
       const radius =
-        initialRadii[i] + Math.sin(time * 2 + initialAngles[i] * 3) * 0.03; // نبض خفيف
+        initialRadii[i] + Math.sin(time * 2 + initialAngles[i] * 3) * 0.03;
 
       const targetX = Math.cos(currentAngle) * radius;
       const targetY = Math.sin(currentAngle) * radius;
       const targetZ = positions[iz];
 
-      // 2. حساب التنافر
-      // نستخدم worldPoint لحساب المسافة عن الماوس في فضاء المشهد
       const worldPoint = new THREE.Vector3(
         targetX + particles.position.x,
         targetY + particles.position.y,
@@ -156,28 +160,40 @@ onMounted(() => {
         ray.closestPointToPoint(worldPoint, projection);
         const repulsionDir = worldPoint.clone().sub(projection).normalize();
 
-        // قوة التنافر المضافة للموقع المستهدف
         offsetX = repulsionDir.x * force * 1.2;
         offsetY = repulsionDir.y * force * 1.2;
       }
 
-      // 3. السر في الحركة الناعمة (Easing):
-      // بدلاً من وضع النقطة مباشرة، نجعلها تقترب من (الموقع المستهدف + التنافر) بنسبة 10% كل إطار
       const finalTargetX = targetX + offsetX;
       const finalTargetY = targetY + offsetY;
 
       posAttr.array[ix] += (finalTargetX - posAttr.array[ix]) * 0.1;
       posAttr.array[iy] += (finalTargetY - posAttr.array[iy]) * 0.1;
-      posAttr.array[iz] = targetZ; // العمق ثابت
+      posAttr.array[iz] = targetZ;
     }
 
     posAttr.needsUpdate = true;
     renderer.render(scene, camera);
+    isAnimating = true;
     animationId = requestAnimationFrame(animate);
   };
-  animate();
 
-  // تتبع الماوس و Resize (نفس الكود السابق)
+  const startAnimation = () => {
+    if (!isAnimating) {
+      animate();
+    }
+  };
+
+  const observer = new IntersectionObserver(
+    ([entry]) => {
+      visible.value = entry.isIntersecting;
+      if (visible.value && particles) {
+        startAnimation();
+      }
+    },
+    { threshold: 0 },
+  );
+
   const onMouseMove = (e: MouseEvent) => {
     const rect = container.value?.getBoundingClientRect();
     if (rect) {
@@ -185,20 +201,27 @@ onMounted(() => {
       mouse.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
     }
   };
-  window.addEventListener("mousemove", onMouseMove);
-  window.addEventListener("resize", () => {
+
+  const onResize = () => {
     if (!container.value) return;
     camera.aspect = container.value.offsetWidth / container.value.offsetHeight;
     camera.updateProjectionMatrix();
     renderer.setSize(container.value.offsetWidth, container.value.offsetHeight);
-  });
+  };
+
+  window.addEventListener("mousemove", onMouseMove);
+  window.addEventListener("resize", onResize);
+
+  visible.value = true;
+  observer.observe(container.value);
 });
 
 onUnmounted(() => {
   cancelAnimationFrame(animationId);
   renderer?.dispose();
-  window.removeEventListener("mousemove", () => {}); // تنظيف الأحداث
-  window.removeEventListener("resize", () => {});
+  window.removeEventListener("mousemove", onMouseMove);
+  window.removeEventListener("resize", onResize);
+  observer?.disconnect();
 });
 </script>
 
