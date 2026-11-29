@@ -5,9 +5,11 @@ import { ScrollTrigger } from "gsap/ScrollTrigger"
 
 export const useSmoothScroll = () => {
   let lenis: Lenis | null = null
+  const tick = (time: number) => lenis?.raf(time * 1000)
   onMounted(() => {
+    gsap.registerPlugin(ScrollTrigger)
     lenis = new Lenis({
-      duration: 3,
+      duration: 1.2,
       easing: (t) => Math.min(1, 1.001 - Math.pow(2, -10 * t)),
       orientation: "vertical",
       gestureOrientation: "vertical",
@@ -16,21 +18,15 @@ export const useSmoothScroll = () => {
       touchMultiplier: 2,
       infinite: false,
     })
-    lenis.on("scroll", () => {
-      // @ts-ignore
-      import("gsap/ScrollTrigger").then(({ ScrollTrigger }) => {})
-      ScrollTrigger.update()
-    })
-    function raf(time: number) {
-      lenis.raf(time)
-      requestAnimationFrame(raf)
-    }
-
-    requestAnimationFrame(raf)
+    lenis.on("scroll", ScrollTrigger.update)
+    gsap.ticker.add(tick)
+    gsap.ticker.lagSmoothing(0)
   })
 
   onUnmounted(() => {
+    gsap.ticker.remove(tick)
     lenis?.destroy()
+    lenis = null
   })
 }
 

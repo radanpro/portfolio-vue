@@ -15,6 +15,9 @@ let observer: IntersectionObserver | null = null
 const visible = ref(false)
 
 const mouse = new THREE.Vector2(-999, -999)
+const raycaster = new THREE.Raycaster()
+const mouseWorld = new THREE.Vector3()
+const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0)
 
 // دالة داخل الشكل
 const isPointInPoly = (point: { x: number; y: number }, poly: any[]) => {
@@ -45,9 +48,9 @@ onMounted(() => {
   )
   camera.position.z = 400
 
-  renderer = new THREE.WebGLRenderer({ antialias: true, alpha: true })
+  renderer = new THREE.WebGLRenderer({ antialias: false, alpha: true })
   renderer.setSize(container.value.offsetWidth, container.value.offsetHeight)
-  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2))
+  renderer.setPixelRatio(Math.min(window.devicePixelRatio, 1.5))
   container.value.appendChild(renderer.domElement)
 
   const loader = new SVGLoader()
@@ -142,7 +145,6 @@ onMounted(() => {
     { threshold: 0 },
   )
 
-  visible.value = true
   observer.observe(container.value)
 
   window.addEventListener("mousemove", onMouseMove)
@@ -162,11 +164,7 @@ const animate = () => {
 
     const time = performance.now() * 0.001
 
-    const raycaster = new THREE.Raycaster()
     raycaster.setFromCamera(mouse, camera)
-
-    const mouseWorld = new THREE.Vector3()
-    const plane = new THREE.Plane(new THREE.Vector3(0, 0, 1), 0)
     raycaster.ray.intersectPlane(plane, mouseWorld)
 
     for (let i = 0; i < posAttr.count; i++) {

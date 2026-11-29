@@ -13,7 +13,7 @@ const vsSource = `
 `;
 
 const fsSource = `
-  precision highp float;
+  precision mediump float;
   uniform vec2 iResolution;
   uniform float iTime;
 
@@ -172,9 +172,13 @@ onMounted(() => {
   const resolutionLoc = gl.getUniformLocation(shaderProgram, "iResolution");
   const timeLoc = gl.getUniformLocation(shaderProgram, "iTime");
 
+  const SCALE = 0.5;
+  const FRAME_MS = 1000 / 30;
+  let last = 0;
+
   const resizeCanvas = () => {
-    canvas.width = window.innerWidth;
-    canvas.height = window.innerHeight;
+    canvas.width = Math.floor(window.innerWidth * SCALE);
+    canvas.height = Math.floor(window.innerHeight * SCALE);
     gl.viewport(0, 0, canvas.width, canvas.height);
   };
 
@@ -182,10 +186,13 @@ onMounted(() => {
   window.addEventListener("resize", resizeHandler);
   resizeCanvas();
 
-  const startTime = Date.now();
+  const startTime = performance.now();
 
-  const render = () => {
-    const currentTime = (Date.now() - startTime) / 1000;
+  const render = (now: number) => {
+    animationId = requestAnimationFrame(render);
+    if (document.hidden || now - last < FRAME_MS) return;
+    last = now;
+    const currentTime = (now - startTime) / 1000;
 
     gl.clearColor(0.0, 0.0, 0.0, 1.0);
     gl.clear(gl.COLOR_BUFFER_BIT);
@@ -200,10 +207,9 @@ onMounted(() => {
     gl.enableVertexAttribArray(vertexPosition);
 
     gl.drawArrays(gl.TRIANGLE_STRIP, 0, 4);
-    animationId = requestAnimationFrame(render);
   };
 
-  requestAnimationFrame(render);
+  animationId = requestAnimationFrame(render);
 });
 
 onUnmounted(() => {
