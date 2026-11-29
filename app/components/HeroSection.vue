@@ -1,21 +1,6 @@
 <template>
   <section class="hero">
-    <Motion
-      tag="div"
-      class="video-wrapper"
-      :initial="{ opacity: 0, scale: 1.05 }"
-      :animate="{ opacity: 1, scale: 1 }"
-      :transition="{ duration: 1.8, ease: [0.16, 1, 0.3, 1] }"
-    >
-      <video
-        class="bg-video"
-        src="https://d8j0ntlcm91z4.cloudfront.net/user_38xzZboKViGWJOttwIXH07lWA1P/hf_20260508_215831_c6a8989c-d716-4d8d-8745-e972a2eec711.mp4"
-        autoplay
-        muted
-        playsinline
-        loop
-      />
-    </Motion>
+    <HeroVisual />
 
     <Motion
       tag="div"
@@ -93,34 +78,6 @@ const scrollToWork = () => {
   overflow: hidden;
   border-radius: 30px;
   border: 1px solid rgba(255, 255, 255, 0.1);
-}
-
-.video-wrapper {
-  position: absolute;
-  top: 0;
-  left: 0;
-  right: 0;
-  bottom: 0;
-  z-index: 0;
-}
-
-.video-wrapper::after {
-  content: "";
-  position: absolute;
-  inset: 0;
-  background: linear-gradient(
-    to bottom,
-    rgba(5, 5, 5, 0.3) 0%,
-    transparent 50%,
-    rgba(5, 5, 5, 0.8) 100%
-  );
-  z-index: 1;
-}
-
-.bg-video {
-  width: 100%;
-  height: 100%;
-  object-fit: cover;
 }
 
 .footer-wrapper {
